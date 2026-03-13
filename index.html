@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>আয় রিপোর্ট - স্মার্ট ড্যাশবোর্ড ২০২৬</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', 'Noto Sans Bengali', sans-serif; background-color: #f1f5f9; }
+        
+        .loader {
+            border: 5px solid #f3f3f3; border-top: 5px solid #4f46e5;
+            border-right: 5px solid #10b981; border-bottom: 5px solid #f59e0b;
+            border-left: 5px solid #3b82f6; border-radius: 50%;
+            width: 50px; height: 50px; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .suggestion-box {
+            position: absolute;
+            z-index: 1000;
+            background: white;
+            border: 3px solid transparent;
+            background-image: linear-gradient(white, white), linear-gradient(45deg, #4f46e5, #ec4899, #f59e0b);
+            background-origin: border-box;
+            background-clip: padding-box, border-box;
+            border-radius: 15px;
+            max-height: 250px;
+            overflow-y: auto;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+            width: 100%;
+            top: 100%;
+            left: 0;
+            margin-top: 5px;
+        }
+
+        .suggestion-box.show-above {
+            top: auto;
+            bottom: 100%;
+            margin-top: 0;
+            margin-bottom: 8px;
+        }
+
+        .suggestion-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f5f9;
+            color: #1e293b;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .suggestion-item:hover {
+            background: linear-gradient(to right, #6366f1, #a855f7);
+            color: white;
+            padding-left: 25px;
+        }
+
+        .suggestion-box::-webkit-scrollbar { width: 6px; }
+        .suggestion-box::-webkit-scrollbar-thumb { background: #4f46e5; border-radius: 10px; }
+    </style>
+</head>
+<body class="p-2 md:p-8">
+
+    <div class="max-w-7xl mx-auto bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="bg-indigo-700 p-8 text-center text-white">
+            <h1 class="text-3xl font-bold">আয় রিপোর্ট ড্যাশবোর্ড</h1>
+        </div>
+
+        <div class="p-4 md:p-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8 bg-slate-50 p-6 rounded-2xl border border-slate-200">
+                
+                <div class="relative">
+                    <label class="block text-sm font-bold text-slate-600 mb-2">📅 তারিখ ভিত্তিক সার্চ</label>
+                    <select id="dateFilter" onchange="toggleCustomDate(this.value)" class="w-full border-2 border-white shadow-sm p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="all">সব তথ্য</option>
+                        <option value="today">আজ</option>
+                        <option value="yesterday">গতকাল</option>
+                        <option value="week">গত ৭ দিন</option>
+                        <option value="10days">গত ১০ দিন</option>
+                        <option value="15days">গত ১৫ দিন</option>
+                        <option value="month">গত ৩০ দিন</option>
+                        <option value="custom">তারিখ রেঞ্জ (Range)</option>
+                    </select>
+                    <div id="customRange" class="hidden grid grid-cols-2 gap-2 mt-3">
+                        <input type="date" id="startD" class="border p-2 rounded-lg text-sm bg-white">
+                        <input type="date" id="endD" class="border p-2 rounded-lg text-sm bg-white">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-slate-600 mb-2">🎓 কোর্স</label>
+                    <select id="courseBox" onchange="updateDependentFilters()" class="w-full border-2 border-white shadow-sm p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">সব কোর্স</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-slate-600 mb-2">👥 ব্যাচ</label>
+                    <select id="batchBox" class="w-full border-2 border-white shadow-sm p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">সব ব্যাচ</option>
+                    </select>
+                </div>
+
+                <div class="relative group">
+                    <label class="block text-sm font-bold text-slate-600 mb-2">👤 শিক্ষার্থী</label>
+                    <input type="text" id="studentBox" autocomplete="off" placeholder="নাম টাইপ করুন..." 
+                           onkeyup="showSuggestions(this, 'student')" 
+                           class="w-full border-2 border-white shadow-sm p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-400">
+                    <div id="studentSuggestions" class="suggestion-box hidden"></div>
+                </div>
+
+                <div class="relative group">
+                    <label class="block text-sm font-bold text-slate-600 mb-2">📞 ফোন নম্বর</label>
+                    <input type="tel" id="phoneBox" inputmode="tel" autocomplete="off" placeholder="নম্বর টাইপ করুন..." 
+                           onkeyup="showSuggestions(this, 'phone')"
+                           class="w-full border-2 border-white shadow-sm p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-400">
+                    <div id="phoneSuggestions" class="suggestion-box hidden"></div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-slate-600 mb-2">📝 বিবরণ ফিল্টার</label>
+                    <select id="descBox" class="w-full border-2 border-white shadow-sm p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">সব বিবরণ</option>
+                    </select>
+                </div>
+
+                <div class="lg:col-span-3">
+                    <button onclick="applyFilters()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl transition duration-300 shadow-lg active:scale-95">🔎 ডাটা ফিল্টার করুন</button>
+                </div>
+            </div>
+
+            <div id="loading" class="flex flex-col items-center py-24">
+                <div class="loader mb-6"></div>
+                <p class="text-indigo-600 text-lg font-bold animate-pulse">ডাটা লোড হচ্ছে...</p>
+            </div>
+
+            <div id="reportArea" class="hidden">
+                <div class="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-indigo-50 text-indigo-900 uppercase text-xs">
+                            <tr>
+                                <th class="p-4 border-b whitespace-nowrap">তারিখ</th>
+                                <th class="p-4 border-b">কোর্স</th>
+                                <th class="p-4 border-b">ব্যাচ</th>
+                                <th class="p-4 border-b">শিক্ষার্থী</th>
+                                <th class="p-4 border-b">ফোন</th>
+                                <th class="p-4 border-b text-right">টাকা</th>
+                                <th class="p-4 border-b">বিবরণ</th> </tr>
+                        </thead>
+                        <tbody id="tableBody" class="text-slate-600 divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
+                    <div class="bg-gradient-to-r from-emerald-500 to-teal-600 text-white p-6 rounded-2xl shadow-xl flex justify-between items-center transition hover:scale-[1.02]">
+                        <span class="text-lg font-semibold">মোট শিক্ষার্থী</span>
+                        <span id="totalStudents" class="text-4xl font-extrabold">০</span>
+                    </div>
+                    <div class="bg-gradient-to-r from-indigo-600 to-purple-700 text-white p-6 rounded-2xl shadow-xl flex justify-between items-center transition hover:scale-[1.02]">
+                        <span class="text-lg font-semibold">মোট টাকা</span>
+                        <span id="totalAmount" class="text-4xl font-extrabold">০ ৳</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzitKbHyJbNPlXP7pnW0HJ0lm25y44FOjJ2tNywZGT_HRm0HZAU594JNDA97rYWtMOs/exec";
+        let masterData = [];
+
+        async function fetchReport() {
+            try {
+                const response = await fetch(SCRIPT_URL);
+                masterData = await response.json(); 
+                if (masterData && masterData.length > 0) {
+                    populateInitialCourses();
+                    updateDependentFilters();
+                    renderTable(masterData);
+                    document.getElementById('loading').classList.add('hidden');
+                    document.getElementById('reportArea').classList.remove('hidden');
+                }
+            } catch (err) {
+                document.getElementById('loading').innerHTML = `<p class="text-red-500 font-bold">ডাটা কানেকশনে সমস্যা হয়েছে। ইন্টারনেট চেক করুন।</p>`;
+            }
+        }
+
+        function populateInitialCourses() {
+            const courses = [...new Set(masterData.map(d => d["কোর্স"]).filter(Boolean))];
+            const cBox = document.getElementById('courseBox');
+            courses.forEach(c => cBox.innerHTML += `<option value="${c}">${c}</option>`);
+        }
+
+        function updateDependentFilters() {
+            const selectedCourse = document.getElementById('courseBox').value;
+            const filtered = masterData.filter(d => !selectedCourse || d["কোর্স"] === selectedCourse);
+
+            const bBox = document.getElementById('batchBox');
+            bBox.innerHTML = '<option value="">সব ব্যাচ</option>';
+            const batches = [...new Set(filtered.map(d => d["ব্যাচ"]).filter(Boolean))];
+            batches.forEach(b => bBox.innerHTML += `<option value="${b}">${b}</option>`);
+
+            const dBox = document.getElementById('descBox');
+            dBox.innerHTML = '<option value="">সব বিবরণ</option>';
+            const descs = [...new Set(filtered.map(d => d["বিবরণ"]).filter(Boolean))];
+            descs.forEach(d => dBox.innerHTML += `<option value="${d}">${d}</option>`);
+        }
+
+        function showSuggestions(input, type) {
+            const val = input.value.toLowerCase();
+            const sugBox = document.getElementById(type + 'Suggestions');
+            sugBox.innerHTML = '';
+            
+            if (val.length < 1) {
+                sugBox.classList.add('hidden');
+                return;
+            }
+
+            const dataField = type === 'student' ? "শিক্ষার্থী" : "ফোন";
+            const list = [...new Set(masterData.map(d => String(d[dataField])).filter(Boolean))];
+            const matches = list.filter(item => item.toLowerCase().includes(val)).slice(0, 15);
+
+            if (matches.length > 0) {
+                sugBox.classList.remove('hidden');
+
+                // স্মার্ট পজিশনিং: নিচে জায়গা না থাকলে উপরে দেখাবে
+                const rect = input.getBoundingClientRect();
+                const spaceBelow = window.innerHeight - rect.bottom;
+                if (spaceBelow < 250) {
+                    sugBox.classList.add('show-above');
+                } else {
+                    sugBox.classList.remove('show-above');
+                }
+
+                matches.forEach(match => {
+                    const div = document.createElement('div');
+                    div.className = 'suggestion-item';
+                    div.innerText = match;
+                    div.onclick = () => {
+                        input.value = match;
+                        sugBox.classList.add('hidden');
+                        applyFilters();
+                    };
+                    sugBox.appendChild(div);
+                });
+            } else {
+                sugBox.classList.add('hidden');
+            }
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('tableBody');
+            let totalTaka = 0;
+            tbody.innerHTML = "";
+            data.forEach((row) => {
+                const amount = Number(row["টাকা"] || 0);
+                totalTaka += amount;
+                let dateDisplay = row["তারিখ"] ? new Date(row["তারিখ"]).toLocaleDateString('bn-BD') : '';
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition duration-150">
+                        <td class="p-4 border-b whitespace-nowrap">${dateDisplay}</td>
+                        <td class="p-4 border-b whitespace-nowrap">${row["কোর্স"] || ''}</td>
+                        <td class="p-4 border-b text-indigo-600 font-bold whitespace-nowrap">${row["ব্যাচ"] || ''}</td>
+                        <td class="p-4 border-b font-bold text-slate-800 whitespace-nowrap">${row["শিক্ষার্থী"] || ''}</td>
+                        <td class="p-4 border-b whitespace-nowrap">${row["ফোন"] || ''}</td>
+                        <td class="p-4 border-b text-right font-bold text-indigo-700 whitespace-nowrap">${amount.toLocaleString('bn-BD')} ৳</td>
+                        <td class="p-4 border-b italic text-slate-500 min-w-[150px]">${row["বিবরণ"] || '-'}</td>
+                    </tr>
+                `;
+            });
+            document.getElementById('totalStudents').innerText = data.length.toLocaleString('bn-BD');
+            document.getElementById('totalAmount').innerText = totalTaka.toLocaleString('bn-BD') + " ৳";
+        }
+
+        function applyFilters() {
+            document.getElementById('reportArea').classList.add('hidden');
+            document.getElementById('loading').classList.remove('hidden');
+
+            const dateFilter = document.getElementById('dateFilter').value;
+            const course = document.getElementById('courseBox').value;
+            const batch = document.getElementById('batchBox').value;
+            const student = document.getElementById('studentBox').value.toLowerCase();
+            const phone = document.getElementById('phoneBox').value;
+            const desc = document.getElementById('descBox').value;
+            const startD = document.getElementById('startD').value;
+            const endD = document.getElementById('endD').value;
+
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+            const filtered = masterData.filter(d => {
+                let dateMatch = true;
+                if (dateFilter !== 'all' && d["তারিখ"]) {
+                    const rowDateRaw = new Date(d["তারিখ"]);
+                    const rowDate = new Date(rowDateRaw.getFullYear(), rowDateRaw.getMonth(), rowDateRaw.getDate()).getTime();
+                    
+                    if (dateFilter === 'today') dateMatch = rowDate === today;
+                    else if (dateFilter === 'yesterday') dateMatch = rowDate === (today - 86400000);
+                    else if (dateFilter === 'week') dateMatch = rowDate >= (today - 7 * 86400000);
+                    else if (dateFilter === '10days') dateMatch = rowDate >= (today - 10 * 86400000);
+                    else if (dateFilter === '15days') dateMatch = rowDate >= (today - 15 * 86400000);
+                    else if (dateFilter === 'month') dateMatch = rowDate >= (today - 30 * 86400000);
+                    else if (dateFilter === 'custom' && startD && endD) {
+                        const s = new Date(startD).setHours(0,0,0,0);
+                        const e = new Date(endD).setHours(23,59,59,999);
+                        dateMatch = rowDate >= s && rowDate <= e;
+                    }
+                }
+                return dateMatch &&
+                       (!course || d["কোর্স"] === course) &&
+                       (!batch || String(d["ব্যাচ"]) === batch) &&
+                       (!student || String(d["শিক্ষার্থী"]).toLowerCase().includes(student)) &&
+                       (!phone || String(d["ফোন"]).includes(phone)) &&
+                       (!desc || d["বিবরণ"] === desc);
+            });
+
+            setTimeout(() => {
+                renderTable(filtered);
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('reportArea').classList.remove('hidden');
+            }, 400);
+        }
+
+        function toggleCustomDate(val) {
+            document.getElementById('customRange').classList.toggle('hidden', val !== 'custom');
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.group')) {
+                document.querySelectorAll('.suggestion-box').forEach(box => box.classList.add('hidden'));
+            }
+        });
+
+        window.onload = fetchReport;
+    </script>
+</body>
+</html>
